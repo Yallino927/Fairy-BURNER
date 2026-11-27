@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fairy BURNER" />
+  <meta name="theme-color" content="#000000" />
+  <title>Fairy BURNER</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- PORTRAIT ORIENTATION WARNING -->
+  <div id="rotate-overlay" class="overlay hidden">
+    <div class="rotate-box">
+      <div class="rotate-icon">📱↻</div>
+      <h2>Rotate to Landscape</h2>
+      <p>Fairy BURNER plays best sideways on your iPhone.</p>
+    </div>
+  </div>
+
+  <!-- 1. SPLASH SCREEN -->
+  <section id="screen-splash" class="screen active">
+    <button id="btn-splash-start" class="neon-btn giant-pulse">START GAME</button>
+  </section>
+
+  <!-- 2. OFFLINE LOGIN / PROFILE SETUP MODAL -->
+  <section id="screen-auth" class="screen">
+    <div class="panel auth-panel">
+      <h2 class="neon-title-sm">PILOT ACCESS</h2>
+      <p class="subtext">Create a local profile or sign in to track your best times offline.</p>
+      <form id="auth-form" autocomplete="off">
+        <label>
+          <span>USERNAME</span>
+          <input type="text" id="auth-username" maxlength="16" required placeholder="e.g. DragonMaster" />
+        </label>
+        <label>
+          <span>PASSWORD</span>
+          <input type="password" id="auth-password" maxlength="24" required placeholder="••••••••" />
+        </label>
+        <p id="auth-error" class="error-text hidden"></p>
+        <button type="submit" class="neon-btn primary">ENTER ARENA</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 3. MAIN MENU -->
+  <section id="screen-menu" class="screen">
+    <!-- Top Middle: Title -->
+    <header class="menu-top-center">
+      <h1 class="game-logo">
+        <span class="logo-fairy">Fairy</span>
+        <span class="logo-burner">BURNER</span>
+      </h1>
+    </header>
+
+    <!-- Top Right: High Scores Button -->
+    <div class="menu-top-right">
+      <button id="btn-highscores" class="neon-btn cyan sm">🏆 HIGH SCORES</button>
+    </div>
+
+    <!-- Center: Start Game + Fairy Count Dropdown -->
+    <div class="menu-center">
+      <button id="btn-play" class="neon-btn play-main">START GAME</button>
+      <div class="mode-selector">
+        <label for="fairy-count-select">FAIRIES:</label>
+        <select id="fairy-count-select">
+          <option value="5" selected>5 (Quick)</option>
+          <option value="10">10</option>
+          <option value="15">15</option>
+          <option value="20">20</option>
+          <option value="30">30</option>
+          <option value="40">40</option>
+          <option value="100">100 (Inferno)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Left Side Intentionally Left Empty -->
+
+    <!-- Bottom Left: Settings Button -->
+    <div class="menu-bottom-left">
+      <button id="btn-settings" class="neon-btn subtle">⚙️ SETTINGS</button>
+    </div>
+
+    <!-- Bottom Middle: User Greeting -->
+    <div class="menu-bottom-center">
+      <span id="user-greeting">Hello Player</span>
+    </div>
+
+    <!-- Bottom Right: Large Character & Gadget Card -->
+    <div id="btn-open-loadout" class="menu-bottom-right loadout-card" role="button" tabindex="0">
+      <div class="loadout-header">DRAGON &amp; GADGET</div>
+      <div class="loadout-body">
+        <div id="preview-dragon-dot" class="preview-dot"></div>
+        <div class="loadout-info">
+          <div id="preview-dragon-name" class="preview-name">Leafclaw</div>
+          <div id="preview-dragon-weapon" class="preview-sub">Fireball • 4 DMG</div>
+          <div id="preview-gadget-name" class="preview-gadget">⚡ Snipe Bolt</div>
+        </div>
+      </div>
+      <div class="loadout-cta">TAP TO CHANGE ▸</div>
+    </div>
+  </section>
+
+  <!-- 4. DRAGON & GADGET SELECTION SCREEN -->
+  <section id="screen-loadout" class="screen">
+    <div class="loadout-screen-wrap">
+      <div class="loadout-top-bar">
+        <h2>CHOOSE YOUR DRAGON &amp; GADGET</h2>
+        <button id="btn-close-loadout" class="neon-btn primary sm">DONE ✔</button>
+      </div>
+
+      <div class="loadout-columns">
+        <!-- Left Column: 4 Dragons -->
+        <div class="selection-group">
+          <h3>1. SELECT DRAGON</h3>
+          <div id="dragon-grid" class="card-grid dragons"></div>
+        </div>
+
+        <!-- Right Column: 4 Gadgets -->
+        <div class="selection-group">
+          <h3>2. SELECT GADGET</h3>
+          <div id="gadget-grid" class="card-grid gadgets"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. HIGH SCORES MODAL -->
+  <div id="modal-highscores" class
