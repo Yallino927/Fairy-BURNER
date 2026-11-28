@@ -133,4 +133,106 @@
   </section>
 
   <!-- 5. HIGH SCORES MODAL -->
-  <div id="modal-highscores" class
+  <div id="modal-highscores" class="overlay hidden">
+    <div class="panel modal-panel">
+      <div class="modal-header">
+        <h2>🏆 BEST TIMES</h2>
+        <button class="close-modal neon-btn sm subtle" data-close="modal-highscores">✕</button>
+      </div>
+      <div id="highscores-list" class="scores-list"></div>
+    </div>
+  </div>
+
+  <!-- 6. SETTINGS MODAL -->
+  <div id="modal-settings" class="overlay hidden">
+    <div class="panel modal-panel">
+      <div class="modal-header">
+        <h2>⚙️ SETTINGS</h2>
+        <button class="close-modal neon-btn sm subtle" data-close="modal-settings">✕</button>
+      </div>
+      <div class="settings-body">
+        <label class="setting-row">
+          <span>SFX Volume</span>
+          <input type="range" id="set-volume" min="0" max="100" value="75" />
+        </label>
+        <label class="setting-row toggle">
+          <span>Screen Shake</span>
+          <input type="checkbox" id="set-shake" checked />
+        </label>
+        <label class="setting-row toggle">
+          <span>Quick-Tap Auto-Aim</span>
+          <input type="checkbox" id="set-autoaim" checked />
+        </label>
+        <hr class="neon-divider" />
+        <button id="btn-logout" class="neon-btn danger full">LOG OUT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. GAMEPLAY SCREEN -->
+  <section id="screen-game" class="screen">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Top Left: Pause / Quit -->
+    <div class="hud-top-left">
+      <button id="btn-pause" class="hud-icon-btn">❚❚</button>
+    </div>
+
+    <!-- Top Right: Timer, Remaining Fairies & Minimap -->
+    <div class="hud-top-right">
+      <div class="hud-stats">
+        <div id="hud-timer" class="hud-timer">00:00.0</div>
+        <div id="hud-fairies" class="hud-fairies">Fairies: 5</div>
+      </div>
+      <canvas id="minimap-canvas" width="76" height="120"></canvas>
+    </div>
+
+    <!-- Touch Controls Layer -->
+    <div id="touch-layer">
+      <div id="joy-move-zone" class="joy-zone left">
+        <div id="joy-move-base" class="joy-base hidden">
+          <div id="joy-move-stick" class="joy-stick"></div>
+        </div>
+      </div>
+
+      <div id="joy-aim-zone" class="joy-zone right">
+        <div id="joy-aim-base" class="joy-base aim hidden">
+          <div id="joy-aim-stick" class="joy-stick aim"></div>
+        </div>
+      </div>
+
+      <button id="btn-gadget" class="gadget-btn" aria-label="Use Gadget">
+        <span id="gadget-btn-label">GADGET</span>
+        <span id="gadget-cd-text" class="gadget-cd hidden"></span>
+      </button>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="modal-pause" class="overlay hidden">
+      <div class="panel modal-panel center-text">
+        <h2>PAUSED</h2>
+        <div class="btn-stack">
+          <button id="btn-resume" class="neon-btn primary">RESUME</button>
+          <button id="btn-restart" class="neon-btn cyan">RESTART</button>
+          <button id="btn-quit" class="neon-btn danger">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Game Over Overlay -->
+    <div id="modal-end" class="overlay hidden">
+      <div class="panel modal-panel center-text">
+        <h2 id="end-title">ALL FAIRIES BURNED!</h2>
+        <p id="end-subtitle" class="subtext">Time: 00:12.4</p>
+        <p id="end-record" class="record-badge hidden">★ NEW PERSONAL BEST! ★</p>
+        <div class="btn-stack">
+          <button id="btn-end-retry" class="neon-btn primary">PLAY AGAIN</button>
+          <button id="btn-end-menu" class="neon-btn subtle">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="game.js"></script>
+</body>
+</html>
