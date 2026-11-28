@@ -1234,4 +1234,411 @@
             vx: Math.cos(ang) * (f.isBoss ? 290 : 235),
             vy: Math.sin(ang) * (f.isBoss ? 290 : 235),
             radius: f.isBoss ? 7 : 4,
-            damage: f
+            damage: f.damage,
+            color: f.color,
+            life: 2.2
+          });
+        }
+      } else if (
+        (f.state === 'shoot' || f.state === 'chase') &&
+        distToPlayer <= f.leashRadius &&
+        distFromHome < 130
+      ) {
+        // Player ran out of range: chase briefly before giving up
+        f.state = 'chase';
+        const ang = Math.atan2(p.y - f.y, p.x - f.x);
+        f.x += Math.cos(ang) * f.chaseSpeed * dt;
+        f.y += Math.sin(ang) * f.chaseSpeed * dt;
+      } else {
+        // Give up and resume circular patrol around home anchor
+        f.state = 'patrol';
+        f.patrolAngle += dt * 1.4;
+        const targetX = f.homeX + Math.cos(f.patrolAngle) * f.patrolRadius;
+        const targetY = f.homeY + Math.sin(f.patrolAngle) * f.patrolRadius;
+        f.x += (targetX - f.x) * Math.min(1, dt * 3);
+        f.y += (targetY - f.y) * Math.min(1, dt * 3);
+      }
+    }
+
+    // 9. Update Fairy Dust Bullets
+    for (let i = gs.dustBullets.length - 1; i >= 0; i--) {
+      const b = gs.dustBullets[i];
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.life -= dt;
+
+      if (Math.hypot(b.x - p.x, b.y - p.y) <= b.radius + p.radius) {
+        p.hp = Math.max(0, p.hp - b.damage);
+        p.invulnFlash = 0.14;
+        sfx.hurt();
+        addShake(0.1);
+        spawnBurst(p.x, p.y, b.color, 6);
+        gs.dustBullets.splice(i, 1);
+        continue;
+      }
+
+      if (
+        b.life <= 0 ||
+        b.x < 0 || b.x > gs.arenaW ||
+        b.y < 0 || b.y > gs.arenaH
+      ) {
+        gs.dustBullets.splice(i, 1);
+      }
+    }
+
+    // 10. Update Particles
+    for (let i = gs.particles.length - 1; i >= 0; i--) {
+      const pt = gs.particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) gs.particles.splice(i, 1);
+    }
+
+    // 11. HUD & Win/Loss Checks
+    hudTimer.textContent = formatTime(gs.elapsed);
+    hudFairies.textContent = `Fairies: ${gs.fairies.length}`;
+
+    if (p.gadgetCd > 0) {
+      gadgetBtn.classList.add('on-cooldown');
+      gadgetCdText.classList.remove('hidden');
+      gadgetCdText.textContent = `${p.gadgetCd.toFixed(1)}s`;
+    } else {
+      gadgetBtn.classList.remove('on-cooldown');
+      gadgetCdText.classList.add('hidden');
+    }
+
+    if (p.hp <= 0) {
+      endRound(false);
+    } else if (gs.fairies.length === 0) {
+      endRound(true);
+    }
+  }
+
+  function endRound(victory) {
+    gameState.ended = true;
+    resetJoysticks();
+
+    const titleEl = document.getElementById('end-title');
+    const subEl = document.getElementById('end-subtitle');
+    const recEl = document.getElementById('end-record');
+    recEl.classList.add('hidden');
+
+    if (victory) {
+      sfx.win();
+      titleEl.textContent = 'ALL FAIRIES BURNED!';
+      titleEl.style.color = '#39ff14';
+      subEl.textContent = `Final Time: ${formatTime(gameState.elapsed)} (${gameState.fairyCount} Fairies)`;
+
+      const profile = getCurrentProfile();
+      if (profile) {
+        const prev = profile.bestTimes[gameState.fairyCount];
+        if (prev == null || gameState.elapsed < prev) {
+          profile.bestTimes[gameState.fairyCount] = Number(gameState.elapsed.toFixed(2));
+          saveStorage();
+          recEl.classList.remove('hidden');
+        }
+      }
+    } else {
+      sfx.hurt();
+      titleEl.textContent = 'DRAGON DEFEATED!';
+      titleEl.style.color = '#ff3131';
+      subEl.textContent = `${gameState.fairies.length} fairies remained.`;
+    }
+
+    document.getElementById('modal-end').classList.remove('hidden');
+  }
+
+  // ------------------------------------------------------------------------
+  // 9. CANVAS RENDERING & MINIMAP
+  // ------------------------------------------------------------------------
+  function renderGame() {
+    if (!gameState) return;
+    const gs = gameState;
+    const p = gs.player;
+    const viewW = window.innerWidth;
+    const viewH = window.innerHeight;
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    ctx.save();
+
+    // Screen shake offset
+    if (gs.shakeTime > 0) {
+      const sx = (Math.random() - 0.5) * 9;
+      const sy = (Math.random() - 0.5) * 9;
+      ctx.translate(sx, sy);
+    }
+
+    // Center horizontally if screen is wider than arenaW, and apply vertical scroll
+    const offsetX = Math.max(0, (viewW - gs.arenaW) / 2);
+    ctx.translate(offsetX, -gs.cameraY);
+
+    // Subtle Neon Arena Grid & Border
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.07)';
+    ctx.lineWidth = 1;
+    const gridStep = 80;
+    for (let gx = 0; gx <= gs.arenaW; gx += gridStep) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, gs.arenaH);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy <= gs.arenaH; gy += gridStep) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(gs.arenaW, gy);
+      ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#ff7b00';
+    ctx.lineWidth = 3;
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = '#ff7b00';
+    ctx.strokeRect(2, 2, gs.arenaW - 4, gs.arenaH - 4);
+    ctx.shadowBlur = 0;
+
+    // Flame Dash Trail Patches
+    for (const patch of gs.firePatches) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(0.85, patch.life * 0.6);
+      ctx.fillStyle = '#ff5500';
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = '#ff7b00';
+      ctx.beginPath();
+      ctx.arc(patch.x, patch.y, patch.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Expanding Fire Rings
+    for (const ring of gs.rings) {
+      ctx.save();
+      ctx.strokeStyle = ring.knockback > 0 ? '#ffe600' : '#ff7b00';
+      ctx.lineWidth = 5;
+      ctx.shadowBlur = 18;
+      ctx.shadowColor = '#ff5500';
+      ctx.beginPath();
+      ctx.arc(ring.x, ring.y, ring.currentRadius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Aim Trajectory Guide when dragging Right Joystick
+    if (joyAim.active && joyAim.moved) {
+      const aimAng = Math.atan2(joyAim.dy, joyAim.dx);
+      const d = p.dragon;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 140, 0, 0.45)';
+      ctx.fillStyle = 'rgba(255, 123, 0, 0.12)';
+      ctx.lineWidth = 2;
+
+      if (d.type === 'projectile') {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + Math.cos(aimAng) * d.range, p.y + Math.sin(aimAng) * d.range);
+        ctx.stroke();
+      } else if (d.type === 'ring') {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, d.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (d.type === 'flame') {
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.arc(p.x, p.y, d.range, aimAng - d.coneAngle, aimAng + d.coneAngle);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Fairies (Multicolor Neon Triangles + Boss Triangle)
+    for (const f of gs.fairies) {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+
+      // Subtle aggro radius ring when engaged
+      if (f.state !== 'patrol') {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(0, 0, f.detectRadius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Draw Triangle
+      ctx.rotate(f.patrolAngle * 0.5);
+      ctx.strokeStyle = f.color;
+      ctx.fillStyle = f.isBoss ? 'rgba(255, 230, 0, 0.25)' : 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = f.isBoss ? 3.5 : 2.2;
+      ctx.shadowBlur = f.isBoss ? 20 : 12;
+      ctx.shadowColor = f.color;
+
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) {
+        const a = (k * Math.PI * 2) / 3 - Math.PI / 2;
+        const vx = Math.cos(a) * f.radius;
+        const vy = Math.sin(a) * f.radius;
+        if (k === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Fairy HP Bar above triangle
+      const barW = f.isBoss ? 42 : 24;
+      const barH = f.isBoss ? 5 : 3.5;
+      const bx = f.x - barW / 2;
+      const by = f.y - f.radius - 10;
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(bx, by, barW, barH);
+      ctx.fillStyle = f.isBoss ? '#ffe600' : f.color;
+      ctx.fillRect(bx, by, barW * Math.max(0, f.hp / f.maxHp), barH);
+    }
+
+    // Fairy Dust Bullets
+    for (const b of gs.dustBullets) {
+      ctx.save();
+      ctx.fillStyle = b.color;
+      ctx.shadowBlur = 10;
+      ctx.shadowColor = b.color;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Dragon Fireballs / Snipe Bolts
+    for (const proj of gs.projectiles) {
+      ctx.save();
+      ctx.fillStyle = proj.isSnipe ? '#ffe600' : '#ff7b00';
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = proj.isSnipe ? '#ffe600' : '#ff4500';
+      ctx.beginPath();
+      ctx.arc(proj.x, proj.y, proj.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Particles
+    for (const pt of gs.particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Dragon Player Dot
+    ctx.save();
+    const dColor = p.invulnFlash > 0 ? '#ffffff' : p.dragon.color;
+    ctx.fillStyle = dColor;
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = dColor;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Direction Indicator Nib
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(
+      p.x + Math.cos(p.facingAngle) * (p.radius + 5),
+      p.y + Math.sin(p.facingAngle) * (p.radius + 5)
+    );
+    ctx.stroke();
+    ctx.restore();
+
+    // Brawl Stars-Style Health + Segmented Ammo / Fuel Bar UNDER Dragon
+    const hudW = 46;
+    const hudX = p.x - hudW / 2;
+    const hpY = p.y + p.radius + 7;
+
+    // Health Bar (100 HP)
+    ctx.fillStyle = '#18202c';
+    ctx.fillRect(hudX, hpY, hudW, 5);
+    ctx.fillStyle = p.hp > 30 ? '#39ff14' : '#ff3131';
+    ctx.fillRect(hudX, hpY, hudW * (p.hp / p.maxHp), 5);
+
+    // Ammo / Fuel Bar right beneath Health Bar
+    const ammoY = hpY + 7;
+    if (p.dragon.type === 'flame') {
+      ctx.fillStyle = '#18202c';
+      ctx.fillRect(hudX, ammoY, hudW, 4);
+      ctx.fillStyle = p.fuelReloading ? '#6b7280' : '#ff7b00';
+      ctx.fillRect(hudX, ammoY, hudW * (p.fuel / p.dragon.maxFuel), 4);
+    } else {
+      const slots = p.dragon.maxAmmo;
+      const gap = 2;
+      const slotW = (hudW - gap * (slots - 1)) / slots;
+      for (let s = 0; s < slots; s++) {
+        const sx = hudX + s * (slotW + gap);
+        ctx.fillStyle = '#18202c';
+        ctx.fillRect(sx, ammoY, slotW, 4);
+        if (s < p.ammo) {
+          ctx.fillStyle = '#ff8c00';
+          ctx.fillRect(sx, ammoY, slotW, 4);
+        } else if (s === p.ammo) {
+          ctx.fillStyle = 'rgba(255, 140, 0, 0.45)';
+          ctx.fillRect(sx, ammoY, slotW * p.reloadProgress, 4);
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  function renderMinimap() {
+    if (!gameState) return;
+    const gs = gameState;
+    const mw = miniCanvas.width;
+    const mh = miniCanvas.height;
+
+    miniCtx.fillStyle = '#030508';
+    miniCtx.fillRect(0, 0, mw, mh);
+
+    // Viewport Frame indicator on minimap
+    const viewH = window.innerHeight;
+    const camTopRatio = gs.cameraY / gs.arenaH;
+    const camHeightRatio = Math.min(1, viewH / gs.arenaH);
+    miniCtx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    miniCtx.lineWidth = 1;
+    miniCtx.strokeRect(1, camTopRatio * mh, mw - 2, camHeightRatio * mh);
+
+    // Fairies on Minimap (Yellow dot for Boss, glowing dots for regular fairies)
+    for (const f of gs.fairies) {
+      const mx = (f.x / gs.arenaW) * mw;
+      const my = (f.y / gs.arenaH) * mh;
+      miniCtx.fillStyle = f.isBoss ? '#ffe600' : f.color;
+      miniCtx.beginPath();
+      miniCtx.arc(mx, my, f.isBoss ? 3.8 : 2.1, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    // Dragon Marker on Minimap
+    const px = (gs.player.x / gs.arenaW) * mw;
+    const py = (gs.player.y / gs.arenaH) * mh;
+    miniCtx.fillStyle = '#ffffff';
+    miniCtx.beginPath();
+    miniCtx.arc(px, py, 3.2, 0, Math.PI * 2);
+    miniCtx.fill();
+  }
+
+  // ------------------------------------------------------------------------
+  // 10. OFFLINE SERVICE WORKER REGISTRATION
+  // ------------------------------------------------------------------------
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+})();
