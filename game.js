@@ -15,9 +15,9 @@
       color: '#39ff14',
       weaponName: 'Rapid Fireball',
       desc: 'Fires fast orange fireballs with rapid reload.',
-      statLine: '4 DMG • 0.3s Reload • 3 Ammo',
+      statLine: '4 DMG • 0.38s Reload • 3 Ammo',
       damage: 4,
-      reloadTime: 0.3,
+      reloadTime: 0.38,
       maxAmmo: 3,
       type: 'projectile',
       range: 310,
@@ -30,13 +30,13 @@
       name: 'DeepBlue',
       color: '#00f3ff',
       weaponName: 'Flame Ring',
-      desc: 'Emits an expanding ring of fire around himself.',
+      desc: 'Emits a compact expanding ring of fire around himself.',
       statLine: '5 DMG • 1.0s Reload • 3 Ammo',
       damage: 5,
       reloadTime: 1.0,
       maxAmmo: 3,
       type: 'ring',
-      range: 145,
+      range: 115,
       ringDuration: 0.28
     },
     firestarter: {
@@ -44,14 +44,14 @@
       name: 'Firestarter',
       color: '#ff3131',
       weaponName: 'Fire Breath',
-      desc: 'Sprays a continuous cone of scorching flames.',
-      statLine: '3 DMG/s • 2.0s Tank • 5.0s Refill',
-      damagePerSec: 3,
+      desc: 'Sprays a focused, high-heat cone of scorching flames.',
+      statLine: '6 DMG/s • 2.0s Tank • 3.0s Refill',
+      damagePerSec: 6,
       maxFuel: 2.0,
-      fullReloadTime: 5.0,
+      fullReloadTime: 3.0,
       type: 'flame',
       range: 195,
-      coneAngle: 0.52 // radians half-angle (~30 deg each side)
+      coneAngle: 0.30 // radians half-angle (~17 deg each side)
     },
     windslayer: {
       id: 'windslayer',
@@ -77,8 +77,8 @@
       name: 'Snipe Bolt',
       shortName: 'SNIPE',
       cooldown: 10,
-      desc: 'Shoots an infinite-range fire bolt dealing 10 DMG.',
-      statLine: '10 DMG • ∞ Range • 10s CD'
+      desc: 'Shoots a fire bolt dealing 10 DMG that pierces up to 5 fairies.',
+      statLine: '10 DMG • 5 Pierce • 10s CD'
     },
     dash: {
       id: 'dash',
@@ -462,14 +462,12 @@
     const viewW = window.innerWidth;
     const viewH = window.innerHeight;
 
-    // Arena width fits screen; height scales vertically for 15+ fairies
     const arenaW = Math.max(540, viewW);
     let arenaH = viewH;
     if (fairyCount >= 15) {
       arenaH = viewH + (fairyCount - 10) * 42;
     }
 
-    // Player spawns safely at the bottom center
     const player = {
       x: arenaW / 2,
       y: arenaH - 75,
@@ -495,11 +493,9 @@
       invulnFlash: 0
     };
 
-    // Spawn Fairies (1 Boss at top + (fairyCount - 1) standard fairies)
     const fairies = [];
-    const safeSpawnRadius = 250; // Guaranteed outside any fairy's detection range
+    const safeSpawnRadius = 250;
 
-    // Boss Fairy at the furthest top point
     fairies.push({
       isBoss: true,
       x: arenaW / 2,
@@ -840,6 +836,7 @@
         damage: d.damage,
         distLeft: d.range,
         pierce: d.pierce,
+        maxHits: Infinity,
         hitSet: new Set(),
         isSnipe: false
       });
@@ -868,7 +865,7 @@
     p.gadgetCd = g.cooldown;
 
     if (g.id === 'snipe') {
-      // Infinite range 10 DMG fire bolt aimed at stick or nearest fairy
+      // 10 DMG fire bolt piercing up to 5 fairies
       let angle = p.facingAngle;
       if (joyAim.active && joyAim.moved) {
         angle = Math.atan2(joyAim.dy, joyAim.dx);
@@ -886,12 +883,12 @@
         radius: 10,
         damage: 10,
         distLeft: 99999,
-        pierce: false,
+        pierce: true,
+        maxHits: 5,
         hitSet: new Set(),
         isSnipe: true
       });
     } else if (g.id === 'dash') {
-      // Dash forward and leave burning fire patches in path
       let angle = p.facingAngle;
       if (joyMove.active && Math.hypot(joyMove.dx, joyMove.dy) > 0.1) {
         angle = Math.atan2(joyMove.dy, joyMove.dx);
@@ -901,7 +898,6 @@
       p.dashTrailTimer = 0;
       sfx.dash();
     } else if (g.id === 'nova') {
-      // Knockback ring dealing 5 DMG
       sfx.ring();
       addShake(0.16);
       gameState.rings.push({
@@ -916,7 +912,6 @@
         hitSet: new Set()
       });
     } else if (g.id === 'refill') {
-      // Instant full ammo / fuel refill
       sfx.refill();
       if (p.dragon.type === 'flame') {
         p.fuel = p.dragon.maxFuel;
@@ -1026,9 +1021,9 @@
         p.fuel -= dt;
         p.flameTickTimer += dt;
 
-        // Visual flame particles
+        // Visual flame particles aligned with narrowed cone
         if (Math.random() < 0.75) {
-          const spread = (Math.random() - 0.5) * d.coneAngle * 1.8;
+          const spread = (Math.random() - 0.5) * d.coneAngle * 1.6;
           const fa = p.facingAngle + spread;
           const spd = 230 + Math.random() * 140;
           gs.particles.push({
@@ -1043,7 +1038,7 @@
           });
         }
 
-        // Apply 3 DMG/sec continuously in 0.2s ticks (0.6 DMG per tick)
+        // Apply Firestarter damage continuously in 0.2s ticks inside narrowed cone
         if (p.flameTickTimer >= 0.2) {
           const tickDmg = d.damagePerSec * p.flameTickTimer;
           p.flameTickTimer = 0;
@@ -1069,7 +1064,6 @@
         }
       }
     } else {
-      // Standard 3-slot ammo reload
       if (p.ammo < d.maxAmmo) {
         p.reloadProgress += dt / d.reloadTime;
         if (p.reloadProgress >= 1) {
@@ -1115,11 +1109,9 @@
       }
     }
 
-    // Clamp player to arena bounds
     p.x = Math.max(p.radius + 6, Math.min(gs.arenaW - p.radius - 6, p.x));
     p.y = Math.max(p.radius + 6, Math.min(gs.arenaH - p.radius - 6, p.y));
 
-    // Smooth vertical camera follow (top-to-bottom scroll)
     const viewH = window.innerHeight;
     if (gs.arenaH > viewH) {
       const targetCamY = Math.max(0, Math.min(gs.arenaH - viewH, p.y - viewH * 0.55));
@@ -1128,7 +1120,7 @@
       gs.cameraY = 0;
     }
 
-    // 5. Update Dragon Projectiles
+    // 5. Update Dragon Projectiles (including Snipe Bolt up to 5 fairies)
     for (let i = gs.projectiles.length - 1; i >= 0; i--) {
       const proj = gs.projectiles[i];
       const stepX = proj.vx * dt;
@@ -1163,7 +1155,7 @@
         if (Math.hypot(proj.x - f.x, proj.y - f.y) <= proj.radius + f.radius) {
           proj.hitSet.add(f);
           damageFairy(f, proj.damage);
-          if (!proj.pierce) {
+          if (!proj.pierce || proj.hitSet.size >= proj.maxHits) {
             removeProj = true;
             break;
           }
@@ -1215,13 +1207,12 @@
       if (patch.life <= 0) gs.firePatches.splice(i, 1);
     }
 
-    // 8. Update Fairies AI (Patrol -> Stop & Shoot -> Brief Chase -> Return)
+    // 8. Update Fairies AI
     for (const f of gs.fairies) {
       const distToPlayer = Math.hypot(p.x - f.x, p.y - f.y);
       const distFromHome = Math.hypot(f.x - f.homeX, f.y - f.homeY);
 
       if (distToPlayer <= f.detectRadius) {
-        // Player inside radius: stop moving and shoot every 1.0s
         f.state = 'shoot';
         f.shootTimer += dt;
         if (f.shootTimer >= 1.0) {
@@ -1244,13 +1235,11 @@
         distToPlayer <= f.leashRadius &&
         distFromHome < 130
       ) {
-        // Player ran out of range: chase briefly before giving up
         f.state = 'chase';
         const ang = Math.atan2(p.y - f.y, p.x - f.x);
         f.x += Math.cos(ang) * f.chaseSpeed * dt;
         f.y += Math.sin(ang) * f.chaseSpeed * dt;
       } else {
-        // Give up and resume circular patrol around home anchor
         f.state = 'patrol';
         f.patrolAngle += dt * 1.4;
         const targetX = f.homeX + Math.cos(f.patrolAngle) * f.patrolRadius;
@@ -1364,18 +1353,15 @@
 
     ctx.save();
 
-    // Screen shake offset
     if (gs.shakeTime > 0) {
       const sx = (Math.random() - 0.5) * 9;
       const sy = (Math.random() - 0.5) * 9;
       ctx.translate(sx, sy);
     }
 
-    // Center horizontally if screen is wider than arenaW, and apply vertical scroll
     const offsetX = Math.max(0, (viewW - gs.arenaW) / 2);
     ctx.translate(offsetX, -gs.cameraY);
 
-    // Subtle Neon Arena Grid & Border
     ctx.strokeStyle = 'rgba(0, 243, 255, 0.07)';
     ctx.lineWidth = 1;
     const gridStep = 80;
@@ -1399,7 +1385,6 @@
     ctx.strokeRect(2, 2, gs.arenaW - 4, gs.arenaH - 4);
     ctx.shadowBlur = 0;
 
-    // Flame Dash Trail Patches
     for (const patch of gs.firePatches) {
       ctx.save();
       ctx.globalAlpha = Math.min(0.85, patch.life * 0.6);
@@ -1412,7 +1397,6 @@
       ctx.restore();
     }
 
-    // Expanding Fire Rings
     for (const ring of gs.rings) {
       ctx.save();
       ctx.strokeStyle = ring.knockback > 0 ? '#ffe600' : '#ff7b00';
@@ -1425,7 +1409,6 @@
       ctx.restore();
     }
 
-    // Aim Trajectory Guide when dragging Right Joystick
     if (joyAim.active && joyAim.moved) {
       const aimAng = Math.atan2(joyAim.dy, joyAim.dx);
       const d = p.dragon;
@@ -1455,12 +1438,10 @@
       ctx.restore();
     }
 
-    // Fairies (Multicolor Neon Triangles + Boss Triangle)
     for (const f of gs.fairies) {
       ctx.save();
       ctx.translate(f.x, f.y);
 
-      // Subtle aggro radius ring when engaged
       if (f.state !== 'patrol') {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
         ctx.lineWidth = 1;
@@ -1469,7 +1450,6 @@
         ctx.stroke();
       }
 
-      // Draw Triangle
       ctx.rotate(f.patrolAngle * 0.5);
       ctx.strokeStyle = f.color;
       ctx.fillStyle = f.isBoss ? 'rgba(255, 230, 0, 0.25)' : 'rgba(255, 255, 255, 0.12)';
@@ -1490,7 +1470,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Fairy HP Bar above triangle
       const barW = f.isBoss ? 42 : 24;
       const barH = f.isBoss ? 5 : 3.5;
       const bx = f.x - barW / 2;
@@ -1501,7 +1480,6 @@
       ctx.fillRect(bx, by, barW * Math.max(0, f.hp / f.maxHp), barH);
     }
 
-    // Fairy Dust Bullets
     for (const b of gs.dustBullets) {
       ctx.save();
       ctx.fillStyle = b.color;
@@ -1513,7 +1491,6 @@
       ctx.restore();
     }
 
-    // Dragon Fireballs / Snipe Bolts
     for (const proj of gs.projectiles) {
       ctx.save();
       ctx.fillStyle = proj.isSnipe ? '#ffe600' : '#ff7b00';
@@ -1525,7 +1502,6 @@
       ctx.restore();
     }
 
-    // Particles
     for (const pt of gs.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
@@ -1536,7 +1512,6 @@
       ctx.restore();
     }
 
-    // Dragon Player Dot
     ctx.save();
     const dColor = p.invulnFlash > 0 ? '#ffffff' : p.dragon.color;
     ctx.fillStyle = dColor;
@@ -1546,7 +1521,6 @@
     ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Direction Indicator Nib
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
@@ -1558,18 +1532,15 @@
     ctx.stroke();
     ctx.restore();
 
-    // Brawl Stars-Style Health + Segmented Ammo / Fuel Bar UNDER Dragon
     const hudW = 46;
     const hudX = p.x - hudW / 2;
     const hpY = p.y + p.radius + 7;
 
-    // Health Bar (100 HP)
     ctx.fillStyle = '#18202c';
     ctx.fillRect(hudX, hpY, hudW, 5);
     ctx.fillStyle = p.hp > 30 ? '#39ff14' : '#ff3131';
     ctx.fillRect(hudX, hpY, hudW * (p.hp / p.maxHp), 5);
 
-    // Ammo / Fuel Bar right beneath Health Bar
     const ammoY = hpY + 7;
     if (p.dragon.type === 'flame') {
       ctx.fillStyle = '#18202c';
@@ -1606,7 +1577,6 @@
     miniCtx.fillStyle = '#030508';
     miniCtx.fillRect(0, 0, mw, mh);
 
-    // Viewport Frame indicator on minimap
     const viewH = window.innerHeight;
     const camTopRatio = gs.cameraY / gs.arenaH;
     const camHeightRatio = Math.min(1, viewH / gs.arenaH);
@@ -1614,7 +1584,6 @@
     miniCtx.lineWidth = 1;
     miniCtx.strokeRect(1, camTopRatio * mh, mw - 2, camHeightRatio * mh);
 
-    // Fairies on Minimap (Yellow dot for Boss, glowing dots for regular fairies)
     for (const f of gs.fairies) {
       const mx = (f.x / gs.arenaW) * mw;
       const my = (f.y / gs.arenaH) * mh;
@@ -1624,7 +1593,6 @@
       miniCtx.fill();
     }
 
-    // Dragon Marker on Minimap
     const px = (gs.player.x / gs.arenaW) * mw;
     const py = (gs.player.y / gs.arenaH) * mh;
     miniCtx.fillStyle = '#ffffff';
@@ -1637,22 +1605,17 @@
   // 10. OFFLINE SERVICE WORKER REGISTRATION
   // ------------------------------------------------------------------------
   if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('./sw.js')
-      .then((reg) => {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
         reg.update();
-      })
-      .catch((err) => {
-        console.warn('Service worker registration failed:', err);
-      });
-  });
+      }).catch(() => {});
+    });
 
-  let isRefreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (isRefreshing) return;
-    isRefreshing = true;
-    window.location.reload();
-  });
-}
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  }
 })();
